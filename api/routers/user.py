@@ -49,7 +49,7 @@ from src.database import (
     admin_delete_config
 )
 from src.main import check_smtp_login, check_imap_login, CurrentUser, validate_recaptcha, get_details_from_sso_token
-from src.utils.base.constants import MAX_AGE_OF_CACHE, API_KEY
+from src.utils.base.constants import MAX_AGE_OF_CACHE, API_KEY, SSO_SMTP_SERVER, SSO_SMTP_PORT
 from src.utils.models import All_Exceptions, AuthRequest
 
 
@@ -243,9 +243,10 @@ async def sso_login_webmail(request: Request, CacheDB: MemcachedDep, PgDB: Postg
             content={"message": LOGIN_ERROR_MESSAGES["server_unreachable"]}
         )
 
+    # Mail is sent through the SMTP relay, not the mailbox's server (it rejects the sender address)
     smtp_result = check_smtp_login(
-        smtp_server=mailbox_info["server_host_name"],
-        smtp_port=587,
+        smtp_server=SSO_SMTP_SERVER,
+        smtp_port=SSO_SMTP_PORT,
         smtp_user=mailbox_info["email"],
         smtp_password=raw_password
     )
@@ -274,8 +275,8 @@ async def sso_login_webmail(request: Request, CacheDB: MemcachedDep, PgDB: Postg
         cache_session=CacheDB,
         user_email=mailbox_info["email"],
         raw_password=raw_password,
-        smtp_server=mailbox_info["server_host_name"],
-        smtp_port=587,
+        smtp_server=SSO_SMTP_SERVER,
+        smtp_port=SSO_SMTP_PORT,
         smtp_user=mailbox_info["email"],
         smtp_password=raw_password,
         imap_server=mailbox_info["server_host_name"],

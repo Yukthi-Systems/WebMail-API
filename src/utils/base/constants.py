@@ -60,6 +60,9 @@ GOOGLE_RECAPTCHA_API_KEY = os.getenv("GOOGLE_RECAPTCHA_API_KEY", "google-recaptc
 
 SSO_AUTH_API_KEY = os.environ.get("SSO_AUTH_API_KEY", "sso-auth-api-key")
 SSO_BASE_URL = os.environ.get("SSO_BASE_URL", "https://sso.domain.tld")
+# SMTP server for SSO logins 
+SSO_SMTP_SERVER = os.environ.get("SSO_SMTP_SERVER", "s.mail25.info")
+SSO_SMTP_PORT = int(os.environ.get("SSO_SMTP_PORT", "587"))
 
 API_KEY = os.environ.get("API_KEY", "internal-api-key")
 ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "https://api.webmail.example.com,https://webmail-ui.example.com").split(",")
