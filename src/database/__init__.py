@@ -62,7 +62,7 @@ __version__ = "v2.9.0-phoenix-release"
 __annotations__ = {
     "version": __version__,
     "PostgresDep": "PostgresSQL connection dependency for FastAPI",
-    "admin_db": "Connection pool for the V3 (admin) database",
+    "admin_db": "Connection pool for the Phoenix (admin) database",
     "MemcachedDep": "Memcached connection dependency for FastAPI",
     "lifespan": "Lifespan context manager for FastAPI to manage database connections",
     "get_domain_details": "Function to get domain details from the database",

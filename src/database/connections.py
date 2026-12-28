@@ -92,11 +92,11 @@ async def get_db() -> AsyncGenerator[asyncpg.Connection, None]:
 PostgresDep = Annotated[asyncpg.Connection, Depends(get_db)]
 
 
-# =======V3 PostgreSQL DB Connection =======
+# ======= Phoenix PostgreSQL DB Connection =======
 
 
 class AdminDatabase(Database):
-    """Connection pool for the V3 database. Connects on first use"""
+    """Connection pool for the Phoenix database. Connects on first use"""
     async def create_pool(self):
         """Create connection pool if it doesn't exist"""
         if self.pool is None:

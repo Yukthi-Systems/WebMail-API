@@ -548,19 +548,27 @@ async def simple_email_search(db_session: PgSession, user_id: str, partial_email
 
 async def search_organization_contacts(admin_db_session: PgSession, user_email: str, organization_id: str, query: str, page: int, page_size: int) -> dict:
     """
-    Search the other active mailboxes of the user's organization by name or email, in the V3 database.
-    Empty for an external domain: its organization doesn't exist in V3.
+    Search the other active mailboxes of the user's organization by name or email, in the Phoenix database.
+    Empty for an external domain: its organization doesn't exist in Phoenix.
     """
 
     pattern = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     rows = await admin_db_session.fetch(
         """
-        SELECT email, TRIM(CONCAT_WS(' ', first_name, last_name)) AS name
-        FROM organization_contacts_view
-        WHERE organization_id = $1
-            AND LOWER(email) <> LOWER($2)
-            AND (email ILIKE $3 OR CONCAT_WS(' ', first_name, last_name) ILIKE $3)
-        ORDER BY email
+        SELECT ei.email, TRIM(CONCAT_WS(' ', ei.first_name, ei.last_name)) AS name
+        FROM mailboxes mb
+        JOIN email_identities ei ON ei.email = mb.email
+        JOIN domains d ON d.domain_name = mb.domain_name
+        JOIN organizations o ON o.organization_id = d.managed_by
+        WHERE o.organization_id = $1
+            AND mb.is_enabled = TRUE
+            AND ei.is_enabled = TRUE
+            AND d.is_active = TRUE
+            AND d.is_dns_txt_verified = TRUE
+            AND o.is_active = TRUE
+            AND LOWER(ei.email) <> LOWER($2)
+            AND (ei.email ILIKE $3 OR CONCAT_WS(' ', ei.first_name, ei.last_name) ILIKE $3)
+        ORDER BY ei.email
         LIMIT $4 OFFSET $5
         """,
         uuid.UUID(str(organization_id)),
