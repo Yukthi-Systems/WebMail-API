@@ -35,7 +35,7 @@ from src.utils.base.libraries import (
     logging,
     status
 )
-from src.database import PostgresDep, create_contact, edit_contact, delete_contact, get_one_contact, get_contacts, contact_exists, simple_email_search, create_bulk_contacts
+from src.database import PostgresDep, admin_db, create_contact, edit_contact, delete_contact, get_one_contact, get_contacts, contact_exists, simple_email_search, create_bulk_contacts, search_organization_contacts
 from src.utils.models import Contact
 from src.main import CurrentUser
 
@@ -305,5 +305,39 @@ async def search_contacts(partial_email: str, user: CurrentUser, PgDB: PostgresD
         logging.error(f"Failed to search contacts: {str(e)}", exc_info=True)
         return JSONResponse(
             content={"message": f"Failed to search contacts: {str(e)}"},
+            status_code=status.HTTP_424_FAILED_DEPENDENCY
+        )
+
+
+# Search the people of the user's organization
+@router.get("/organization", response_class=JSONResponse, tags=["Contacts"], summary="Search the users of your organization")
+async def search_organization(user: CurrentUser, query: str = "", page: int = 1, page_size: int = 25) -> JSONResponse:
+    """Search the users of the current user's organization by name or email
+    :param user: Current user (the organization is always taken from their session)
+    :param query: Part of a name or email (empty: everyone)
+    :param page: Page number, from 1
+    :param page_size: Users per page (at most 50)
+    :return: JSON response with the list of matching users
+    """
+    try:
+        async with admin_db.get_connection() as admin_db_session:
+            result = await search_organization_contacts(
+                admin_db_session=admin_db_session,
+                user_email=user["user_email"],
+                organization_id=user["organization_id"],
+                query=query,
+                page=max(page, 1),
+                page_size=min(max(page_size, 1), 50)
+            )
+
+        return JSONResponse(
+            content=result,
+            status_code=status.HTTP_200_OK
+        )
+
+    except Exception as e:
+        logging.error(f"Failed to search organization contacts: {str(e)}", exc_info=True)
+        return JSONResponse(
+            content={"message": "Failed to search organization contacts"},
             status_code=status.HTTP_424_FAILED_DEPENDENCY
         )

@@ -546,6 +546,40 @@ async def simple_email_search(db_session: PgSession, user_id: str, partial_email
     ]
 
 
+async def search_organization_contacts(admin_db_session: PgSession, user_email: str, organization_id: str, query: str, page: int, page_size: int) -> dict:
+    """
+    Search the other active mailboxes of the user's organization by name or email, in the V3 database.
+    Empty for an external domain: its organization doesn't exist in V3.
+    """
+
+    pattern = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    rows = await admin_db_session.fetch(
+        """
+        SELECT email, TRIM(CONCAT_WS(' ', first_name, last_name)) AS name
+        FROM organization_contacts_view
+        WHERE organization_id = $1
+            AND LOWER(email) <> LOWER($2)
+            AND (email ILIKE $3 OR CONCAT_WS(' ', first_name, last_name) ILIKE $3)
+        ORDER BY email
+        LIMIT $4 OFFSET $5
+        """,
+        uuid.UUID(str(organization_id)),
+        user_email,
+        f"%{pattern}%",
+        page_size + 1,    
+        (page - 1) * page_size
+    )
+
+    return {
+        "contacts": [
+            {"name": row["name"] or row["email"].split("@")[0], "email": row["email"]}
+            for row in rows[:page_size]
+        ],
+        "page": page,
+        "has_next": len(rows) > page_size
+    }
+
+
 async def get_all_templates(db_session: PgSession, user_id: str, organization_id: str, is_public: bool) -> list[dict]:
     """
     Get the templates of a user, or the public templates of their organization.

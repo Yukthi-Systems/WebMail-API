@@ -30,7 +30,7 @@ It includes the following components:
 
 
 from src.utils.base.libraries import Depends, status, asyncpg, aiomcache, logging, asynccontextmanager, Annotated, AsyncGenerator, Optional, FastAPI
-from src.utils.base.constants import POSTGRES_DB_URI, POSTGRES_POOL_SIZE, MEMCACHED_DB_HOST, MEMCACHED_DB_PORT, MEMCACHED_DB_POOL_SIZE, POSTGRES_POOL_MAX_INACTIVE_CONNECTION_LIFETIME
+from src.utils.base.constants import POSTGRES_DB_URI, POSTGRES_POOL_SIZE, ADMIN_POSTGRES_DB_URI, ADMIN_POSTGRES_POOL_SIZE, MEMCACHED_DB_HOST, MEMCACHED_DB_PORT, MEMCACHED_DB_POOL_SIZE, POSTGRES_POOL_MAX_INACTIVE_CONNECTION_LIFETIME
 from src.utils.models import All_Exceptions
 
 
@@ -90,6 +90,28 @@ async def get_db() -> AsyncGenerator[asyncpg.Connection, None]:
 
 
 PostgresDep = Annotated[asyncpg.Connection, Depends(get_db)]
+
+
+# =======V3 PostgreSQL DB Connection =======
+
+
+class AdminDatabase(Database):
+    """Connection pool for the V3 database. Connects on first use"""
+    async def create_pool(self):
+        """Create connection pool if it doesn't exist"""
+        if self.pool is None:
+            self.pool = asyncpg.create_pool(
+                ADMIN_POSTGRES_DB_URI,
+                min_size=0,
+                max_size=ADMIN_POSTGRES_POOL_SIZE,
+                max_inactive_connection_lifetime=POSTGRES_POOL_MAX_INACTIVE_CONNECTION_LIFETIME,
+                timeout=5,    
+                command_timeout=10   
+            )
+        await self.pool    
+
+
+admin_db = AdminDatabase()
 
 
 # ======= Memcached DB Connection =======
@@ -170,5 +192,6 @@ async def lifespan(app: FastAPI):
         # Shutdown: close all connections
         logging.debug("Shutting down all database connections")
         await db.close()
+        await admin_db.close()
         await MemcachedClient.close()
         logging.info("All database connections closed successfully")
