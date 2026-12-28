@@ -35,7 +35,7 @@ from .routers import *
 app = FastAPI(
     title="Yukthi WebMail - API",
     description="This is the API for Yukthi WebMail",
-    version="2.3.1",
+    version="2.3.5",
     docs_url=None,
     redoc_url=None,
     # docs_url="/docs",
