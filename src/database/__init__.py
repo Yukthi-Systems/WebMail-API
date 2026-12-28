@@ -18,7 +18,7 @@ All the Database related functions are defined here
 # <https://www.gnu.org/licenses/>.
 
 
-from .connections import PostgresDep, MemcachedDep, lifespan
+from .connections import PostgresDep, MemcachedDep, admin_db, lifespan
 from .handler import (
     get_domain_details,
     create_user_session_in_cache,
@@ -33,6 +33,7 @@ from .handler import (
     get_contacts,
     contact_exists,
     simple_email_search,
+    search_organization_contacts,
     get_all_templates,
     create_template,
     delete_template,
@@ -61,6 +62,7 @@ __version__ = "v2.9.0-phoenix-release"
 __annotations__ = {
     "version": __version__,
     "PostgresDep": "PostgresSQL connection dependency for FastAPI",
+    "admin_db": "Connection pool for the Phoenix (admin) database",
     "MemcachedDep": "Memcached connection dependency for FastAPI",
     "lifespan": "Lifespan context manager for FastAPI to manage database connections",
     "get_domain_details": "Function to get domain details from the database",
@@ -76,6 +78,7 @@ __annotations__ = {
     "get_contacts": "Function to get all contacts from the database in a paginated manner",
     "contact_exists": "Function to check if a contact exists in the database",
     "simple_email_search": "Function to perform a simple email search in the database",
+    "search_organization_contacts": "Function to search the users of an organization by name or email",
     "get_all_templates": "Function to get all email templates for a user",
     "create_template": "Function to create a new email template for a user",
     "delete_template": "Function to delete an email template for a user",
@@ -100,6 +103,7 @@ __annotations__ = {
 
 __all__ = [
     "PostgresDep",
+    "admin_db",
     "MemcachedDep",
     "lifespan",
     "get_domain_details",
@@ -115,6 +119,7 @@ __all__ = [
     "get_contacts",
     "contact_exists",
     "simple_email_search",
+    "search_organization_contacts",
     "get_all_templates",
     "create_template",
     "delete_template",
