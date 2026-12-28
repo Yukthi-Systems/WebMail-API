@@ -267,7 +267,9 @@ async def sso_login_webmail(request: Request, CacheDB: MemcachedDep, PgDB: Postg
         user_email=mailbox_info["email"],
         user_domain=mailbox_info["domain_name"],
         organization_id=mailbox_info["organization_id"],
-        organization_name=mailbox_info["organization_name"]
+        organization_name=mailbox_info["organization_name"],
+        first_name=mailbox_info.get("first_name") or "",
+        last_name=mailbox_info.get("last_name") or ""
     )
 
     # Create a session in the cache
