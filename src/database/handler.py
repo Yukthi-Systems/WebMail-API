@@ -197,7 +197,7 @@ async def replace_user_settings(db_session: PgSession, user_id: str, settings: d
         )
 
 
-async def get_or_create_user(db_session: PgSession, user_email: str, user_domain: str, organization_id: Optional[str] = None, organization_name: Optional[str] = None) -> dict:
+async def get_or_create_user(db_session: PgSession, user_email: str, user_domain: str, organization_id: Optional[str] = None, organization_name: Optional[str] = None, first_name: str = "", last_name: str = "") -> dict:
     """
     Get the user by email, or create it (user_id derived from the email, the default settings) on the first login.
     Emails are stored in lower case.
@@ -205,6 +205,7 @@ async def get_or_create_user(db_session: PgSession, user_email: str, user_domain
     another organization in SSO moves here too, with their contacts and templates (they keep a copy of organization_id).
     Without them (password login): a new user gets the shared organization of their domain (see external_organization_id),
     an existing user keeps the organization they have.
+    first_name / last_name: from SSO, saved in public_info on every SSO login (shown in the organization contacts search).
     Returns user_id, organization_id and organization_name.
     """
     from_sso = organization_id is not None
@@ -247,6 +248,13 @@ async def get_or_create_user(db_session: PgSession, user_email: str, user_domain
                 )
                 await db_session.execute("UPDATE contacts SET organization_id = $2 WHERE user_id = $1", row["user_id"], organization_id)
                 await db_session.execute("UPDATE email_templates SET organization_id = $2 WHERE user_id = $1", row["user_id"], organization_id)
+
+            if from_sso:
+                await db_session.execute(
+                    "UPDATE users SET public_info = public_info || $2::jsonb WHERE user_id = $1",
+                    row["user_id"],
+                    orjson.dumps({"first_name": first_name, "last_name": last_name}).decode("utf-8")
+                )
 
         return {
             "user_id": str(row["user_id"]),
@@ -544,6 +552,45 @@ async def simple_email_search(db_session: PgSession, user_id: str, partial_email
         }
         for row in rows
     ]
+
+
+async def search_organization_contacts(db_session: PgSession, user_id: str, organization_id: str, organization_name: str, query: str, page: int, page_size: int) -> dict:
+    """
+    Search the other users of the user's organization by name or email (only users who logged in to WebMail at least once).
+    Always empty for an external domain: its shared organization is only the domain, its users may not know each other.
+    """
+    if external_organization_id(organization_name) == uuid.UUID(str(organization_id)):
+        return {"contacts": [], "page": page, "has_next": False}
+
+    # % and _ in the search text are normal characters, not wildcards
+    pattern = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    rows = await db_session.fetch(
+        """
+        SELECT email, name
+        FROM (
+            SELECT email, TRIM(CONCAT_WS(' ', public_info->>'first_name', public_info->>'last_name')) AS name
+            FROM users
+            WHERE organization_id = $1 AND user_id <> $2
+        ) AS organization_users
+        WHERE email ILIKE $3 OR name ILIKE $3
+        ORDER BY email
+        LIMIT $4 OFFSET $5
+        """,
+        uuid.UUID(str(organization_id)),
+        uuid.UUID(str(user_id)),
+        f"%{pattern}%",
+        page_size + 1,    # One more than the page, to know if there is a next page
+        (page - 1) * page_size
+    )
+
+    return {
+        "contacts": [
+            {"name": row["name"] or row["email"].split("@")[0], "email": row["email"]}
+            for row in rows[:page_size]
+        ],
+        "page": page,
+        "has_next": len(rows) > page_size
+    }
 
 
 async def get_all_templates(db_session: PgSession, user_id: str, organization_id: str, is_public: bool) -> list[dict]:
