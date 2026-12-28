@@ -555,19 +555,26 @@ async def search_organization_contacts(admin_db_session: PgSession, user_email: 
     pattern = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     rows = await admin_db_session.fetch(
         """
-        SELECT ei.email, TRIM(CONCAT_WS(' ', ei.first_name, ei.last_name)) AS name
+        SELECT
+            ei.email,
+            ei.first_name,
+            ei.last_name
         FROM mailboxes mb
-        JOIN email_identities ei ON ei.email = mb.email
-        JOIN domains d ON d.domain_name = mb.domain_name
-        JOIN organizations o ON o.organization_id = d.managed_by
-        WHERE o.organization_id = $1
-            AND mb.is_enabled = TRUE
+        JOIN email_identities ei
+            ON mb.email = ei.email
+        JOIN domains d
+            ON mb.domain_name = d.domain_name
+        JOIN organizations o
+            ON d.managed_by = o.organization_id
+        WHERE mb.is_enabled = TRUE
             AND ei.is_enabled = TRUE
+            AND ei.is_password_expired = FALSE
             AND d.is_active = TRUE
             AND d.is_dns_txt_verified = TRUE
             AND o.is_active = TRUE
-            AND LOWER(ei.email) <> LOWER($2)
-            AND (ei.email ILIKE $3 OR CONCAT_WS(' ', ei.first_name, ei.last_name) ILIKE $3)
+            AND o.organization_id = $1
+            AND ei.email <> $2
+            AND (ei.email ILIKE $3 OR CONCAT(ei.first_name, ' ', ei.last_name) ILIKE $3)
         ORDER BY ei.email
         LIMIT $4 OFFSET $5
         """,
@@ -580,7 +587,7 @@ async def search_organization_contacts(admin_db_session: PgSession, user_email: 
 
     return {
         "contacts": [
-            {"name": row["name"] or row["email"].split("@")[0], "email": row["email"]}
+            {"name": f"{row['first_name']} {row['last_name'] or ''}".strip(), "email": row["email"]}
             for row in rows[:page_size]
         ],
         "page": page,
