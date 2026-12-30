@@ -18,8 +18,9 @@ This file contains functions to manage connections to a Sieve server
 # <https://www.gnu.org/licenses/>.
 
 
-from src.utils.base.libraries import logging, SieveClient, status, SieveFiltersSet, SieveParser
+from src.utils.base.libraries import logging, SieveClient, status, SieveParser
 from src.utils.models import All_Exceptions
+from .filters_set import FiltersSet
 
 
 def list_filters(client: SieveClient, script_name: str) -> list:
@@ -47,7 +48,7 @@ def list_filters(client: SieveClient, script_name: str) -> list:
             logging.error(f"Parsing failed: {parser.error}")
             return []
 
-        fs = SieveFiltersSet("test", "# rule:")
+        fs = FiltersSet("test", "# rule:")
         fs.from_parser_result(parser=parser)
 
         return [{
@@ -86,7 +87,7 @@ def create_filter(client: SieveClient, script_name: str, filter_definition: dict
             logging.error(f"Failed to parse existing script!: {parser.error}")
             return False
 
-        fs = SieveFiltersSet(name=filter_definition["name"], filter_name_pretext="# rule:")
+        fs = FiltersSet(name=filter_definition["name"], filter_name_pretext="# rule:")
         fs.from_parser_result(parser=parser)
         fs.addfilter(
             filter_definition["name"],
@@ -146,7 +147,7 @@ def get_filter_data(client: SieveClient, script_name: str, filter_name: str) -> 
                 status_code=status.HTTP_412_PRECONDITION_FAILED
             )
 
-        fs = SieveFiltersSet("test", "# rule:")
+        fs = FiltersSet("test", "# rule:")
         fs.from_parser_result(parser)
         filter= fs.getfilter(filter_name)
         if filter is None:
@@ -196,7 +197,7 @@ def delete_filter(client: SieveClient, script_name: str, filter_name: str) -> bo
             logging.error(f"Failed to parse existing script! {parser.error}")
             return False
 
-        fs = SieveFiltersSet(name=filter_name, filter_name_pretext="# rule:")
+        fs = FiltersSet(name=filter_name, filter_name_pretext="# rule:")
         fs.from_parser_result(parser=parser)
         if not fs.getfilter(filter_name):
             logging.error(f"Filter '{filter_name}' not found in script '{script_name}'.")
@@ -242,7 +243,7 @@ def disable_filter(client: SieveClient, script_name: str, filter_name: str) -> b
             logging.error(f"Failed to parse existing script! {parser.error}")
             return False
 
-        fs = SieveFiltersSet(name=filter_name, filter_name_pretext="# rule:")
+        fs = FiltersSet(name=filter_name, filter_name_pretext="# rule:")
         fs.from_parser_result(parser=parser)
         if not fs.getfilter(filter_name):
             logging.error(f"Filter '{filter_name}' not found in script '{script_name}'.")
@@ -288,7 +289,7 @@ def enable_filter(client: SieveClient, script_name: str, filter_name: str) -> bo
             logging.error(f"Failed to parse existing script! {parser.error}")
             return False
 
-        fs = SieveFiltersSet(name=filter_name, filter_name_pretext="# rule:")
+        fs = FiltersSet(name=filter_name, filter_name_pretext="# rule:")
         fs.from_parser_result(parser=parser)
         if not fs.getfilter(name=filter_name):
             logging.error(f"Filter '{filter_name}' not found in script '{script_name}'.")
@@ -333,7 +334,7 @@ def update_filter(client: SieveClient, script_name: str, filter_name: str, filte
             logging.error(f"Failed to parse existing script!: {parser.error}")
             return False
 
-        fs = SieveFiltersSet(name=filter_name, filter_name_pretext="# rule:")
+        fs = FiltersSet(name=filter_name, filter_name_pretext="# rule:")
         fs.from_parser_result(parser=parser)
         if not fs.getfilter(name=filter_name):
             logging.error(f"Filter '{filter_name}' not found in script '{script_name}'. Cannot update non-existing filter.")
@@ -349,11 +350,6 @@ def update_filter(client: SieveClient, script_name: str, filter_name: str, filte
         if not status:
             logging.error(f"Failed to update filter '{filter_definition['name']}'")
             return False
-
-        if filter_definition.get("enable", True):
-            fs.enablefilter(name=filter_definition["name"])
-        else:
-            fs.disablefilter(name=filter_definition["name"])
 
         script_content = str(fs)
         if not script_content:
